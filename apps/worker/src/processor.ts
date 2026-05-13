@@ -24,6 +24,10 @@ import { classifyContent } from './services/contentClassification.js';
 import { simulateEngagement } from './simulation/engagementSimulator.js';
 import type { DashboardEventPublisher } from './dashboardEvents.js';
 import { maskEmail } from './dashboardEvents.js';
+import {
+  recordCircuitBreakerOutcome,
+  shouldAllowChannelProbe,
+} from './circuitBreaker.js';
 
 interface ChannelRow {
   id: string;
@@ -95,6 +99,7 @@ export async function processNotification(
       `SELECT recipient, subject, body, body_html, content_classification FROM notifications WHERE id = $1`,
       [notificationId],
     );
+
     const notification = notifResult.rows[0];
     if (!notification) {
       log.error('Notification not found in database');
@@ -122,7 +127,8 @@ export async function processNotification(
       channelsResult = await client.query<ChannelRow>(
         `SELECT id, type, label, config, circuit_state, priority
            FROM channels
-          WHERE tenant_id = $1 AND type = $2 AND is_enabled = true AND circuit_state = 'closed'
+          WHERE tenant_id = $1 AND type = $2 AND is_enabled = true
+          ORDER BY priority DESC
           LIMIT 1`,
         [tenantId, job.data.forceChannel],
       );
@@ -130,12 +136,19 @@ export async function processNotification(
       channelsResult = await client.query<ChannelRow>(
         `SELECT id, type, label, config, circuit_state, priority
            FROM channels
-          WHERE tenant_id = $1 AND is_enabled = true AND circuit_state = 'closed'
+          WHERE tenant_id = $1 AND is_enabled = true
           ORDER BY priority DESC`,
         [tenantId],
       );
     }
-    const eligibleChannels = channelsResult.rows;
+
+    const eligibleChannels: ChannelRow[] = [];
+    for (const channel of channelsResult.rows) {
+      const allowed = await shouldAllowChannelProbe(client, channel.id);
+      if (allowed) {
+        eligibleChannels.push(channel);
+      }
+    }
 
     if (eligibleChannels.length === 0) {
       log.warn('No available channels for tenant');
@@ -143,6 +156,7 @@ export async function processNotification(
         `UPDATE notifications SET status = 'failed', failed_at = NOW(), updated_at = NOW() WHERE id = $1`,
         [notificationId],
       );
+
       emitDashboard(DASHBOARD_EVENTS.NOTIFICATION_STATUS_CHANGED, {
         notificationId,
         previousStatus: 'processing',
@@ -150,6 +164,7 @@ export async function processNotification(
         channel: null,
         timestamp: new Date().toISOString(),
       });
+
       throw new Error('No available channels');
     }
 
@@ -161,6 +176,7 @@ export async function processNotification(
         WHERE tenant_id = $1 AND recipient = $2`,
       [tenantId, notification.recipient],
     );
+
     const statsByChannel = new Map<string, RecipientChannelStatsRow>();
     for (const row of statsResult.rows) {
       statsByChannel.set(row.channel_type, row);
@@ -188,6 +204,7 @@ export async function processNotification(
       routingDecision = buildForcedDecision(eligibleChannels[0].type);
     } else if (routingMode === 'static') {
       const preference = job.data.channelPreference;
+
       if (preference && preference.length > 0) {
         orderedChannels = [...eligibleChannels].sort((a, b) => {
           const aIdx = preference.indexOf(a.type);
@@ -197,12 +214,15 @@ export async function processNotification(
           return aPos - bPos;
         });
       }
+
       routingDecision = buildStaticDecision(orderedChannels[0].type);
     } else {
       const featuresPerChannel: Record<string, FeatureVector> = {};
+
       for (const [k, v] of featuresByChannel.entries()) {
         featuresPerChannel[k] = v;
       }
+
       const ml = await predictChannel({
         recipient: notification.recipient,
         available_channels: eligibleChannels.map((c) => c.type),
@@ -243,6 +263,7 @@ export async function processNotification(
           notification.body,
           notification.body_html,
         );
+
         success = result.success;
         statusCode = result.statusCode ?? null;
         errorMessage = result.error ?? null;
@@ -361,6 +382,8 @@ export async function processNotification(
         throw txErr;
       }
 
+      await recordCircuitBreakerOutcome(client, channel.id, success);
+
       emitDashboard(DASHBOARD_EVENTS.DELIVERY_COMPLETED, {
         notificationId,
         recipient: maskEmail(notification.recipient),
@@ -385,6 +408,7 @@ export async function processNotification(
             WHERE id = $1`,
           [notificationId, channel.type],
         );
+
         emitDashboard(DASHBOARD_EVENTS.NOTIFICATION_STATUS_CHANGED, {
           notificationId,
           previousStatus: 'processing',
@@ -392,6 +416,7 @@ export async function processNotification(
           channel: channel.type,
           timestamp: new Date().toISOString(),
         });
+
         log.info({ channelType: channel.type, durationMs }, 'Notification delivered');
 
         try {
@@ -474,6 +499,7 @@ export async function processNotification(
       `UPDATE notifications SET status = 'failed', failed_at = NOW(), updated_at = NOW() WHERE id = $1`,
       [notificationId],
     );
+
     emitDashboard(DASHBOARD_EVENTS.NOTIFICATION_STATUS_CHANGED, {
       notificationId,
       previousStatus: 'processing',
@@ -481,6 +507,7 @@ export async function processNotification(
       channel: null,
       timestamp: new Date().toISOString(),
     });
+
     log.error('All channels exhausted');
     throw new Error('All channels exhausted');
   } finally {
