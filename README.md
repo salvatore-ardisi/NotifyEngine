@@ -32,4 +32,4 @@ See the **[Deployment Manual](Documents/Deployment-Manual.md)** for full setup, 
 
 ## Project history
 
-NotifyEngine was founded and architected by Salvatore Ardisi. V1 was built with a 6-person capstone team at Pace University (CS691, Spring 2026) organized around the product; course deliverables use standardized role titles per class requirements. Full sprint history, retrospectives, and design artifacts are on the [wiki](https://github.com/salvatore-ardisi/notifyengine/wiki). Currently being rebuilt solo - v2 in progress.
+NotifyEngine was founded and architected by Salvatore Ardisi. V1 was built by a 6-person capstone team he organized and led at Pace University (CS691, Spring 2026); course deliverables use standardized role titles per class requirements. Full sprint history, retrospectives, and design artifacts are on the [wiki](https://github.com/salvatore-ardisi/notifyengine/wiki). Currently being rebuilt solo - v2 in progress.
