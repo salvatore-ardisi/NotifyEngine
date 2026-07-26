@@ -5,8 +5,8 @@ This manual describes how to deploy NotifyEngine for local development and demo 
 ## 1. Prerequisites
 
 - **Node.js 20+** (with npm; the repo pins `npm@11.3.0` as package manager)
-- **Docker Desktop** — runs PostgreSQL, Redis, Mailpit, and the ML service
-- **Anthropic API key** *(optional)* — enables AI content classification and engagement simulation; without it those features are skipped gracefully
+- **Docker Desktop**: runs PostgreSQL, Redis, Mailpit, and the ML service
+- **Anthropic API key** *(optional)*: enables AI content classification and engagement simulation; without it those features are skipped gracefully
 
 ## 2. Install dependencies
 
@@ -35,7 +35,7 @@ cp .env.example .env
 | `ML_SERVICE_URL` | ML prediction service URL | `http://localhost:8000` |
 | `PORT` | API server port | `3000` |
 | `NODE_ENV` | Node environment | `development` |
-| `WEBHOOK_HMAC_SECRET` | HMAC secret for webhook signatures — generate with `openssl rand -hex 32` | must be changed |
+| `WEBHOOK_HMAC_SECRET` | HMAC secret for webhook signatures (generate with `openssl rand -hex 32`) | must be changed |
 | `SMTP_HOST` / `SMTP_PORT` | SMTP server (Mailpit in dev) | `localhost` / `1025` |
 | `SMTP_USER` / `SMTP_PASS` | SMTP credentials (Mailpit needs none) | empty |
 | `SMS_PROVIDER` | SMS provider (dev uses the mock) | `mock` |
@@ -65,7 +65,7 @@ This starts four services on a shared bridge network:
 | `ml-service` | built from `apps/ml-service/Dockerfile` | 8000 | FastAPI + XGBoost via uvicorn (`--reload`); waits for Postgres health; models persisted in the `mlmodels` volume. Compose sets `MIN_RETRAIN_SAMPLES=20` for demo responsiveness (code default is 500) |
 | `mailpit` | `axllent/mailpit:latest` | 1025 (SMTP), 8025 (web UI) | Local email sink for the real SMTP channel |
 
-The API server, worker, and dashboard are **not** containerized — they run locally (next sections).
+The API server, worker, and dashboard are **not** containerized. They run locally (next sections).
 
 ## 5. Run database migrations
 
@@ -73,7 +73,7 @@ The API server, worker, and dashboard are **not** containerized — they run loc
 export $(grep -v '^#' .env | grep -v '^$' | xargs) && npx tsx infra/migrate.ts
 ```
 
-The runner (`infra/migrate.ts`) creates a `_migrations` bookkeeping table, then applies any pending `infra/migrations/*.sql` files in sorted filename order (currently `001`–`014`, covering tenants, API keys, channels, notifications, delivery attempts, recipient channel stats, model metadata, usage records, row-level security, and later additions). It is idempotent — already-applied files are skipped.
+The runner (`infra/migrate.ts`) creates a `_migrations` bookkeeping table, then applies any pending `infra/migrations/*.sql` files in sorted filename order (currently `001`–`014`, covering tenants, API keys, channels, notifications, delivery attempts, recipient channel stats, model metadata, usage records, row-level security, and later additions). It is idempotent: already-applied files are skipped.
 
 ## 6. Seed test data (optional but recommended)
 
@@ -81,25 +81,25 @@ The runner (`infra/migrate.ts`) creates a `_migrations` bookkeeping table, then 
 export $(grep -v '^#' .env | grep -v '^$' | xargs) && npx tsx infra/seed/devSeed.ts
 ```
 
-Save the API keys printed to the console — they are shown once and never stored (only SHA-256 hashes are persisted).
+Save the API keys printed to the console. They are shown once and never stored (only SHA-256 hashes are persisted).
 
 ## 7. Start the applications
 
 Open a separate terminal for each (each needs the exported `.env`):
 
-**API server** — port 3000:
+**API server** (port 3000):
 
 ```bash
 export $(grep -v '^#' .env | grep -v '^$' | xargs) && npm run dev --workspace=@notifyengine/api
 ```
 
-**Worker** — processes the notification queues:
+**Worker** (processes the notification queues):
 
 ```bash
 export $(grep -v '^#' .env | grep -v '^$' | xargs) && npm run dev --workspace=@notifyengine/worker
 ```
 
-**Dashboard** — port 5173. First create `apps/dashboard/.env` with an API key from tenant registration or the seed output:
+**Dashboard** (port 5173). First create `apps/dashboard/.env` with an API key from tenant registration or the seed output:
 
 ```
 VITE_API_URL=http://localhost:3000
@@ -127,10 +127,10 @@ npm run dev --workspace=@notifyengine/dashboard
    → `201 Created` with `tenant_id`, `api_key`, and `slug`.
 4. **Send a notification** (see the User Manual) → `202 Accepted`, then watch the worker log process it.
 5. **Email delivery:** open Mailpit at [http://localhost:8025](http://localhost:8025) and confirm the message arrived.
-6. **Dashboard:** open [http://localhost:5173](http://localhost:5173) — the overview page should show live stats and a real-time event feed.
+6. **Dashboard:** open [http://localhost:5173](http://localhost:5173). The overview page should show live stats and a real-time event feed.
 
 ## Troubleshooting notes
 
-- If the API returns `503 SERVICE_UNAVAILABLE` on enqueue, Redis (or the queue) is unreachable — check `docker compose ps`.
+- If the API returns `503 SERVICE_UNAVAILABLE` on enqueue, Redis (or the queue) is unreachable: check `docker compose ps`.
 - If adaptive routing falls back to static priority order, the ML service is down or slow; the worker uses a 2-second timeout and degrades gracefully.
 - Rate limiting fails open by design if Redis or the tenant lookup is unavailable (logged as a warning).

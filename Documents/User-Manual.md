@@ -14,7 +14,7 @@ curl -X POST http://localhost:3000/v1/tenants/register \
 
 Response: `201 Created` with `tenant_id`, `api_key`, and `slug`. New tenants start on the `free` plan (rate limit 10 req/s, monthly quota 10,000, up to 3 channels). Registering the same company name twice returns `409 DUPLICATE_TENANT`.
 
-**Save the API key immediately — it is shown once and never stored.** Only its SHA-256 hash is kept server-side. Keys look like `ne_test_…` (or `ne_live_…` in production mode).
+**Save the API key immediately: it is shown once and never stored.** Only its SHA-256 hash is kept server-side. Keys look like `ne_test_…` (or `ne_live_…` in production mode).
 
 ## 2. API key authentication
 
@@ -24,7 +24,7 @@ Every endpoint except `/health`, `POST /v1/tenants/register`, and the engagement
 Authorization: Bearer ne_test_your_key_here
 ```
 
-Keys are verified with a constant-time hash comparison and honor revocation and expiry. All requests are scoped to your tenant — multi-tenant isolation is enforced in PostgreSQL with (forced) row-level security, not just application code.
+Keys are verified with a constant-time hash comparison and honor revocation and expiry. All requests are scoped to your tenant: multi-tenant isolation is enforced in PostgreSQL with (forced) row-level security, not just application code.
 
 Rate limits are per tenant. Responses include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset`; exceeding the limit returns `429 RATE_LIMIT_EXCEEDED` with a `Retry-After` header and `retry_after_ms` in the body.
 
@@ -43,7 +43,7 @@ curl -X POST http://localhost:3000/v1/notifications \
   }'
 ```
 
-Response: `202 Accepted` — the notification is queued, not delivered synchronously:
+Response: `202 Accepted`. The notification is queued, not delivered synchronously:
 
 ```json
 {
@@ -64,7 +64,7 @@ Response: `202 Accepted` — the notification is queued, not delivered synchrono
 | `body` | yes | Message body (plain text) |
 | `subject` | no | Subject line, up to 500 chars |
 | `body_html` | no | HTML body variant |
-| `priority` | no | `critical`, `high`, `standard` (default), or `bulk` — selects the queue, its concurrency, and its retry policy |
+| `priority` | no | `critical`, `high`, `standard` (default), or `bulk`: selects the queue, its concurrency, and its retry policy |
 | `routing_mode` | no | `adaptive` (default, ML picks the channel), `static` (channel priority order), or `forced` (use `force_channel`) |
 | `channel_preference` | no | Ordered list of preferred channels |
 | `force_channel` | no | Channel to use with `routing_mode: "forced"` |
@@ -107,7 +107,7 @@ Notification lifecycle: `queued` → `processing` → `delivered` or `failed`; p
 
 ### Engagement tracking
 
-Email deliveries embed a 1×1 tracking pixel. When it loads (`GET /v1/engagement/track?nid=NOTIFICATION_ID`, no auth), the delivery attempt's `engaged` field is set — this feeds the adaptive routing model.
+Email deliveries embed a 1×1 tracking pixel. When it loads (`GET /v1/engagement/track?nid=NOTIFICATION_ID`, no auth), the delivery attempt's `engaged` field is set. This feeds the adaptive routing model.
 
 ### Other useful endpoints
 
@@ -124,7 +124,7 @@ Email deliveries embed a 1×1 tracking pixel. When it loads (`GET /v1/engagement
 
 ## 5. Dashboard overview
 
-The dashboard (default `http://localhost:5173`) authenticates with your API key (`VITE_API_KEY` in `apps/dashboard/.env`) and updates in real time over Socket.IO — delivery completions, circuit breaker state changes, engagement events, retrains, and DLQ entries stream in live. It supports light/dark mode (follows your system preference, toggleable and persisted).
+The dashboard (default `http://localhost:5173`) authenticates with your API key (`VITE_API_KEY` in `apps/dashboard/.env`) and updates in real time over Socket.IO: delivery completions, circuit breaker state changes, engagement events, retrains, and DLQ entries stream in live. It supports light/dark mode (follows your system preference, toggleable and persisted).
 
 | Page | Path | What it shows |
 |------|------|---------------|
